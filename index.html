@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en" class="mdui-theme-dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Face Funnies v1</title>
+<link rel="stylesheet" href="https://unpkg.com/mdui@2/mdui.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+<script src="https://unpkg.com/mdui@2/mdui.global.js"></script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #111317;
+    user-select: none;
+  }
+
+  #viewport {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #111317;
+  }
+
+  #stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  canvas {
+    display: block;
+  }
+
+  .top-left-fabs {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .top-right-fabs {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #fileInput {
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="top-left-fabs" id="brushFabs">
+  <mdui-fab data-tool="push" variant="primary" title="Push / Smudge">
+    <mdui-icon slot="icon" name="pan_tool"></mdui-icon>
+  </mdui-fab>
+  <mdui-fab data-tool="bulge" variant="surface" title="Bulge">
+    <mdui-icon slot="icon" name="zoom_out_map"></mdui-icon>
+  </mdui-fab>
+  <mdui-fab data-tool="pinch" variant="surface" title="Pinch">
+    <mdui-icon slot="icon" name="compress"></mdui-icon>
+  </mdui-fab>
+  <mdui-fab data-tool="swirl" variant="surface" title="Swirl">
+    <mdui-icon slot="icon" name="autorenew"></mdui-icon>
+  </mdui-fab>
+</div>
+
+<div class="top-right-fabs">
+  <mdui-fab id="fabUpload" variant="surface" title="Upload Image">
+    <mdui-icon slot="icon" name="upload"></mdui-icon>
+  </mdui-fab>
+  <mdui-fab id="fabDownload" variant="surface" title="Download PNG">
+    <mdui-icon slot="icon" name="download"></mdui-icon>
+  </mdui-fab>
+</div>
+
+<input type="file" id="fileInput" accept="image/*">
+
+<div id="viewport">
+  <div id="stage">
+    <canvas id="canvas" width="512" height="512"></canvas>
+  </div>
+</div>
+
+<script>
+(() => {
+  const MAX_DIM = 800;
+  const BASE_GRID = 44;
+
+  const viewport = document.getElementById('viewport');
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const fileInput = document.getElementById('fileInput');
+
+  const off = document.createElement('canvas');
+  const octx = off.getContext('2d', { willReadFrequently: true });
+
+  const warpCanvas = document.createElement('canvas');
+  const wctx = warpCanvas.getContext('2d');
+
+  let imgW = 512;
+  let imgH = 512;
+  let stepX = imgW / BASE_GRID;
+  let stepY = imgH / BASE_GRID;
+  let gridCols = BASE_GRID;
+  let gridRows = BASE_GRID;
+  let stride = gridCols + 1;
+  let vertCount = stride * (gridRows + 1);
+
+  let srcPixels = null;
+  let dstImgData = null;
+  let dstPixels = null;
+
+  let meshOx = new Float32Array(0);
+  let meshOy = new Float32Array(0);
+  let meshTx = new Float32Array(0);
+  let meshTy = new Float32Array(0);
+
+  const MAX_HISTORY = 40;
+  let undoStack = [];
+  let redoStack = [];
+  let strokeModified = false;
+
+  let tool = 'push';
+  let brushRadius = 80;
+  let brushStrength = 0.5;
+
+  let scale = 1;
+  let panX = 0;
+  let panY = 0;
+
+  let isPanning = false;
+  let panStart = { x: 0, y: 0 };
+
+  let isBrushing = false;
+  let lastCanvasPos = null;
+  let hoverCanvasPos = null;
+
+  let warpDirty = true;
+  let rafId = null;
+
+  function centerStage() {
+    scale = Math.min((window.innerWidth - 140) / imgW, (window.innerHeight - 80) / imgH, 1.5);
+    scale = Math.max(0.2, scale);
+    panX = (window.innerWidth - imgW * scale) * 0.5;
+    panY = (window.innerHeight - imgH * scale) * 0.5;
+    applyTransform();
+  }
+
+  function applyTransform() {
+    stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+  }
+
+  function scheduleRender(recomputeWarp = false) {
+    if (recomputeWarp) warpDirty = true;
+    if (!rafId) rafId = requestAnimationFrame(draw);
+  }
+
+  function setupDimensions(w, h) {
+    imgW = Math.max(32, Math.round(w));
+    imgH = Math.max(32, Math.round(h));
+
+    canvas.width = off.width = warpCanvas.width = imgW;
+    canvas.height = off.height = warpCanvas.height = imgH;
+    canvas.style.width = `${imgW}px`;
+    canvas.style.height = `${imgH}px`;
+
+    if (imgW >= imgH) {
+      gridCols = BASE_GRID;
+      gridRows = Math.max(12, Math.round(BASE_GRID * (imgH / imgW)));
+    } else {
+      gridRows = BASE_GRID;
+      gridCols = Math.max(12, Math.round(BASE_GRID * (imgW / imgH)));
+    }
+
+    stepX = imgW / gridCols;
+    stepY = imgH / gridRows;
+    stride = gridCols + 1;
+    vertCount = stride * (gridRows + 1);
+
+    meshOx = new Float32Array(vertCount);
+    meshOy = new Float32Array(vertCount);
+    meshTx = new Float32Array(vertCount);
+    meshTy = new Float32Array(vertCount);
+
+    for (let r = 0; r <= gridRows; r++) {
+      for (let c = 0; c <= gridCols; c++) {
+        const idx = r * stride + c;
+        const x = c * stepX;
+        const y = r * stepY;
+        meshOx[idx] = meshTx[idx] = x;
+        meshOy[idx] = meshTy[idx] = y;
+      }
+    }
+
+    dstImgData = wctx.createImageData(imgW, imgH);
+    dstPixels = dstImgData.data;
+
+    undoStack = [];
+    redoStack = [];
+  }
+
+  function captureSource() {
+    srcPixels = octx.getImageData(0, 0, imgW, imgH).data;
+    warpDirty = true;
+  }
+
+  function pushUndoState() {
+    undoStack.push({
+      tx: new Float32Array(meshTx),
+      ty: new Float32Array(meshTy)
+    });
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack.length = 0;
+  }
+
+  function undo() {
+    if (undoStack.length === 0) return;
+    redoStack.push({
+      tx: new Float32Array(meshTx),
+      ty: new Float32Array(meshTy)
+    });
+    const prev = undoStack.pop();
+    meshTx.set(prev.tx);
+    meshTy.set(prev.ty);
+    scheduleRender(true);
+  }
+
+  function redo() {
+    if (redoStack.length === 0) return;
+    undoStack.push({
+      tx: new Float32Array(meshTx),
+      ty: new Float32Array(meshTy)
+    });
+    const next = redoStack.pop();
+    meshTx.set(next.tx);
+    meshTy.set(next.ty);
+    scheduleRender(true);
+  }
+
+  function loadDemoFace() {
+    setupDimensions(512, 512);
+    octx.fillStyle = '#18202c';
+    octx.fillRect(0, 0, imgW, imgH);
+
+    octx.strokeStyle = '#243042';
+    octx.lineWidth = 1;
+    for (let g = 0; g <= imgW; g += 26) {
+      octx.beginPath(); octx.moveTo(g, 0); octx.lineTo(g, imgH); octx.stroke();
+      octx.beginPath(); octx.moveTo(0, g); octx.lineTo(imgW, g); octx.stroke();
+    }
+
+    const cx = imgW * 0.5, cy = imgH * 0.5;
+    octx.fillStyle = '#f59e0b';
+    octx.beginPath(); octx.arc(cx, cy, imgW * 0.28, 0, Math.PI * 2); octx.fill();
+
+    octx.fillStyle = '#ffffff';
+    octx.beginPath(); octx.arc(cx - imgW * 0.105, cy - imgH * 0.075, imgW * 0.04, 0, Math.PI * 2); octx.fill();
+    octx.beginPath(); octx.arc(cx + imgW * 0.105, cy - imgH * 0.075, imgW * 0.04, 0, Math.PI * 2); octx.fill();
+    octx.fillStyle = '#111827';
+    octx.beginPath(); octx.arc(cx - imgW * 0.105, cy - imgH * 0.075, imgW * 0.018, 0, Math.PI * 2); octx.fill();
+    octx.beginPath(); octx.arc(cx + imgW * 0.105, cy - imgH * 0.075, imgW * 0.018, 0, Math.PI * 2); octx.fill();
+
+    octx.strokeStyle = '#b45309';
+    octx.lineWidth = 5;
+    octx.beginPath(); octx.moveTo(cx, cy - imgH * 0.05); octx.lineTo(cx - 7, cy + imgH * 0.03); octx.lineTo(cx + 8, cy + imgH * 0.035); octx.stroke();
+
+    octx.strokeStyle = '#111827';
+    octx.lineWidth = 9;
+    octx.lineCap = 'round';
+    octx.beginPath(); octx.arc(cx, cy + imgH * 0.055, imgW * 0.11, 0.25, Math.PI - 0.25); octx.stroke();
+
+    captureSource();
+  }
+
+  function loadImageFile(file) {
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
+      const w = Math.round(img.width * s);
+      const h = Math.round(img.height * s);
+      setupDimensions(w, h);
+      octx.clearRect(0, 0, imgW, imgH);
+      octx.drawImage(img, 0, 0, imgW, imgH);
+      captureSource();
+      centerStage();
+      scheduleRender(true);
+    };
+    img.src = URL.createObjectURL(file);
+  }
+
+  function applyBrushStep(cx, cy, mode, radius, strength, dx = 0, dy = 0) {
+    const r2 = radius * radius;
+    const invR = 1 / radius;
+    const cosA = Math.cos(strength * 0.25);
+    const sinA = Math.sin(strength * 0.25);
+    // Cap per-step push so vertices don't fold past adjacent cells and leave gaps
+    const maxStepX = stepX * 0.65;
+    const maxStepY = stepY * 0.65;
+
+    for (let r = 1; r < gridRows; r++) {
+      const rowOff = r * stride;
+      for (let c = 1; c < gridCols; c++) {
+        const idx = rowOff + c;
+        const vx = meshTx[idx];
+        const vy = meshTy[idx];
+        const rx = vx - cx;
+        const ry = vy - cy;
+        const dist2 = rx * rx + ry * ry;
+        if (dist2 >= r2 || dist2 < 1e-4) continue;
+
+        const dist = Math.sqrt(dist2);
+        const norm = 1 - dist * invR;
+        const falloff = norm * norm * (3 - 2 * norm);
+
+        if (mode === 'push') {
+          const s = falloff * Math.min(1, strength * 1.35);
+          let pushX = dx * s;
+          let pushY = dy * s;
+          if (Math.abs(pushX) > maxStepX) pushX = Math.sign(pushX) * maxStepX;
+          if (Math.abs(pushY) > maxStepY) pushY = Math.sign(pushY) * maxStepY;
+          if (Math.abs(pushX) > 1e-4 || Math.abs(pushY) > 1e-4) {
+            meshTx[idx] = vx + pushX;
+            meshTy[idx] = vy + pushY;
+            strokeModified = true;
+          }
+        } else if (mode === 'bulge') {
+          const pushOut = falloff * strength * 14 / dist;
+          meshTx[idx] = vx + rx * pushOut;
+          meshTy[idx] = vy + ry * pushOut;
+          strokeModified = true;
+        } else if (mode === 'pinch') {
+          const pullIn = falloff * strength * 14 / dist;
+          meshTx[idx] = vx - rx * pullIn;
+          meshTy[idx] = vy - ry * pullIn;
+          strokeModified = true;
+        } else if (mode === 'swirl') {
+          const rotX = cx + rx * cosA - ry * sinA;
+          const rotY = cy + rx * sinA + ry * cosA;
+          meshTx[idx] = vx + (rotX - vx) * falloff;
+          meshTy[idx] = vy + (rotY - vy) * falloff;
+          strokeModified = true;
+        }
+      }
+    }
+  }
+
+  function applySmudgeStroke(fromPos, toPos) {
+    const totalDx = toPos.x - fromPos.x;
+    const totalDy = toPos.y - fromPos.y;
+    const dist = Math.hypot(totalDx, totalDy);
+    if (dist < 0.25) return;
+
+    const maxSeg = 12;
+    const steps = Math.max(1, Math.ceil(dist / maxSeg));
+    const stepDx = totalDx / steps;
+    const stepDy = totalDy / steps;
+
+    for (let s = 1; s <= steps; s++) {
+      const ix = fromPos.x + stepDx * s;
+      const iy = fromPos.y + stepDy * s;
+      applyBrushStep(ix, iy, 'push', brushRadius, brushStrength, stepDx, stepDy);
+    }
+  }
+
+  function recomputeWarp() {
+    if (!srcPixels) return;
+
+    dstPixels.fill(0);
+    for (let p = 0; p < dstPixels.length; p += 4) {
+      dstPixels[p] = 17;
+      dstPixels[p + 1] = 19;
+      dstPixels[p + 2] = 23;
+      dstPixels[p + 3] = 255;
+    }
+
+    for (let r = 0; r < gridRows; r++) {
+      const row0 = r * stride;
+      const row1 = row0 + stride;
+      for (let c = 0; c < gridCols; c++) {
+        const i00 = row0 + c;
+        const i10 = i00 + 1;
+        const i01 = row1 + c;
+        const i11 = i01 + 1;
+
+        const d00x = meshTx[i00], d00y = meshTy[i00];
+        const d10x = meshTx[i10], d10y = meshTy[i10];
+        const d01x = meshTx[i01], d01y = meshTy[i01];
+        const d11x = meshTx[i11], d11y = meshTy[i11];
+
+        const minX = Math.max(0, Math.floor(Math.min(d00x, d10x, d01x, d11x)));
+        const maxX = Math.min(imgW - 1, Math.ceil(Math.max(d00x, d10x, d01x, d11x)));
+        const minY = Math.max(0, Math.floor(Math.min(d00y, d10y, d01y, d11y)));
+        const maxY = Math.min(imgH - 1, Math.ceil(Math.max(d00y, d10y, d01y, d11y)));
+        if (minX > maxX || minY > maxY) continue;
+
+        const s00x = meshOx[i00], s00y = meshOy[i00];
+        const s10x = meshOx[i10], s10y = meshOy[i10];
+        const s01x = meshOx[i01], s01y = meshOy[i01];
+        const s11x = meshOx[i11], s11y = meshOy[i11];
+
+        for (let py = minY; py <= maxY; py++) {
+          for (let px = minX; px <= maxX; px++) {
+            let u = 0.5, v = 0.5;
+            for (let iter = 0; iter < 2; iter++) {
+              const omu = 1 - u, omv = 1 - v;
+              const fx = omu * omv * d00x + u * omv * d10x + omu * v * d01x + u * v * d11x - px;
+              const fy = omu * omv * d00y + u * omv * d10y + omu * v * d01y + u * v * d11y - py;
+
+              const dux = -omv * d00x + omv * d10x - v * d01x + v * d11x;
+              const duy = -omv * d00y + omv * d10y - v * d01y + v * d11y;
+              const dvx = -omu * d00x - u * d10x + omu * d01x + u * d11x;
+              const dvy = -omu * d00y - u * d10y + omu * d01y + u * d11y;
+
+              const det = dux * dvy - duy * dvx;
+              if (Math.abs(det) < 1e-5) break;
+              u -= (fx * dvy - fy * dvx) / det;
+              v -= (dux * fy - duy * fx) / det;
+            }
+
+            if (u >= -0.02 && u <= 1.02 && v >= -0.02 && v <= 1.02) {
+              const cu = u < 0 ? 0 : (u > 1 ? 1 : u);
+              const cv = v < 0 ? 0 : (v > 1 ? 1 : v);
+              const omu = 1 - cu, omv = 1 - cv;
+
+              const sx = omu * omv * s00x + cu * omv * s10x + omu * cv * s01x + cu * cv * s11x;
+              const sy = omu * omv * s00y + cu * omv * s10y + omu * cv * s01y + cu * cv * s11y;
+
+              const ix = sx < 0 ? 0 : (sx >= imgW ? imgW - 1 : sx | 0);
+              const iy = sy < 0 ? 0 : (sy >= imgH ? imgH - 1 : sy | 0);
+
+              const srcIdx = (iy * imgW + ix) * 4;
+              const dstIdx = (py * imgW + px) * 4;
+              dstPixels[dstIdx] = srcPixels[srcIdx];
+              dstPixels[dstIdx + 1] = srcPixels[srcIdx + 1];
+              dstPixels[dstIdx + 2] = srcPixels[srcIdx + 2];
+              dstPixels[dstIdx + 3] = srcPixels[srcIdx + 3];
+            }
+          }
+        }
+      }
+    }
+
+    wctx.putImageData(dstImgData, 0, 0);
+    warpDirty = false;
+  }
+
+  function draw(includeCursor = true) {
+    rafId = null;
+    if (warpDirty) recomputeWarp();
+
+    ctx.clearRect(0, 0, imgW, imgH);
+    ctx.drawImage(warpCanvas, 0, 0);
+
+    if (includeCursor && hoverCanvasPos && !isPanning) {
+      ctx.beginPath();
+      ctx.arc(hoverCanvasPos.x, hoverCanvasPos.y, brushRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.lineWidth = 1.5 / scale;
+      ctx.stroke();
+    }
+  }
+
+  function screenToCanvas(clientX, clientY) {
+    return {
+      x: (clientX - panX) / scale,
+      y: (clientY - panY) / scale
+    };
+  }
+
+  viewport.addEventListener('mousedown', (e) => {
+    if (e.button === 2) {
+      isPanning = true;
+      panStart = { x: e.clientX - panX, y: e.clientY - panY };
+      viewport.style.cursor = 'grabbing';
+      return;
+    }
+
+    if (e.button === 0) {
+      const pos = screenToCanvas(e.clientX, e.clientY);
+      isBrushing = true;
+      strokeModified = false;
+      pushUndoState();
+      lastCanvasPos = pos;
+      hoverCanvasPos = pos;
+      if (tool !== 'push') {
+        applyBrushStep(pos.x, pos.y, tool, brushRadius, brushStrength);
+        scheduleRender(true);
+      }
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (isPanning) {
+      panX = e.clientX - panStart.x;
+      panY = e.clientY - panStart.y;
+      applyTransform();
+      return;
+    }
+
+    const pos = screenToCanvas(e.clientX, e.clientY);
+    hoverCanvasPos = pos;
+
+    if (isBrushing) {
+      if (tool === 'push' && lastCanvasPos) {
+        applySmudgeStroke(lastCanvasPos, pos);
+      } else if (tool !== 'push') {
+        applyBrushStep(pos.x, pos.y, tool, brushRadius, brushStrength);
+      }
+      lastCanvasPos = pos;
+      scheduleRender(true);
+      return;
+    }
+
+    scheduleRender(false);
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 2) {
+      isPanning = false;
+      viewport.style.cursor = 'default';
+    }
+    if (e.button === 0 && isBrushing) {
+      isBrushing = false;
+      lastCanvasPos = null;
+      if (!strokeModified && undoStack.length > 0) {
+        undoStack.pop();
+      }
+    }
+  });
+
+  viewport.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.ctrlKey) {
+      const zoomFactor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const nextScale = Math.max(0.2, Math.min(8, scale * zoomFactor));
+      const ratio = nextScale / scale;
+      panX = e.clientX - (e.clientX - panX) * ratio;
+      panY = e.clientY - (e.clientY - panY) * ratio;
+      scale = nextScale;
+      applyTransform();
+      scheduleRender(false);
+    } else {
+      const delta = e.deltaY < 0 ? 6 : -6;
+      brushRadius = Math.max(12, Math.min(260, brushRadius + delta));
+      scheduleRender(false);
+    }
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      undo();
+    } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+      e.preventDefault();
+      redo();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    applyTransform();
+  });
+
+  document.getElementById('fabUpload').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => loadImageFile(e.target.files[0]));
+
+  document.getElementById('fabDownload').addEventListener('click', () => {
+    if (warpDirty) recomputeWarp();
+    draw(false);
+    const a = document.createElement('a');
+    a.download = 'warped-face.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    draw(true);
+  });
+
+  const brushFabs = document.querySelectorAll('#brushFabs mdui-fab');
+  brushFabs.forEach(fab => {
+    fab.addEventListener('click', () => {
+      tool = fab.dataset.tool;
+      brushFabs.forEach(f => {
+        f.variant = (f === fab) ? 'primary' : 'surface';
+      });
+      scheduleRender(false);
+    });
+  });
+
+  loadDemoFace();
+  centerStage();
+  recomputeWarp();
+  draw(true);
+})();
+</script>
+</body>
+</html>
