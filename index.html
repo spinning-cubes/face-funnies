@@ -120,6 +120,22 @@
     gap: 8px;
   }
 
+  .bottom-right-fabs {
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .info-dialog-body {
+    white-space: pre-line;
+    line-height: 1.6;
+    font-size: 14px;
+  }
+
   #fileInput {
     display: none;
   }
@@ -146,6 +162,9 @@
   <mdui-fab data-tool="blur" variant="surface" title="Blur">
     <mdui-icon slot="icon" name="blur_on"></mdui-icon>
   </mdui-fab>
+  <mdui-fab id="rotateFab" data-tool="rotate" variant="surface" title="Rotate (Off)">
+    <mdui-icon slot="icon" id="rotateFabIcon" name="rotate_right"></mdui-icon>
+  </mdui-fab>
 </div>
 
 <mdui-card id="whatsNewCard" variant="elevated">
@@ -167,7 +186,7 @@
 </mdui-card>
 
 <div class="bottom-left-wrap">
-  <mdui-fab id="shapeToggleFab" variant="surface" title="Circle (relative) / Square (whole area)">
+  <mdui-fab id="shapeToggleFab" variant="surface" title="Brush Type">
     <mdui-icon slot="icon" id="shapeToggleIcon" name="radio_button_unchecked"></mdui-icon>
   </mdui-fab>
 </div>
@@ -176,10 +195,21 @@
   <mdui-fab id="fabDownload" variant="surface" title="Download PNG">
     <mdui-icon slot="icon" name="download"></mdui-icon>
   </mdui-fab>
-  <mdui-fab id="fabUpload" variant="surface" title="Upload Image">
+  <mdui-fab id="fabUpload" variant="surface" title="Upload PNG">
     <mdui-icon slot="icon" name="image_search"></mdui-icon>
   </mdui-fab>
 </div>
+
+<div class="bottom-right-fabs">
+  <mdui-fab id="fabInfo" variant="surface" title="About">
+    <mdui-icon slot="icon" name="info_outline"></mdui-icon>
+  </mdui-fab>
+</div>
+
+<mdui-dialog id="infoDialog" headline="Face Funnies" close-on-overlay-click>
+  <div class="info-dialog-body">© 2026 SpinningCubes Games<br>Version 1.3 (12/16/2026)</div>
+  <mdui-button slot="action" variant="text" id="closeInfoDialogBtn">Close</mdui-button>
+</mdui-dialog>
 
 <input type="file" id="fileInput" accept="image/*">
 
@@ -209,6 +239,8 @@
   const closeWhatsNewBtn = document.getElementById('closeWhatsNewBtn');
   const shapeToggleFab = document.getElementById('shapeToggleFab');
   const shapeToggleIcon = document.getElementById('shapeToggleIcon');
+  const rotateFab = document.getElementById('rotateFab');
+  const rotateFabIcon = document.getElementById('rotateFabIcon');
 
   // Rasterized working buffer representing committed edits
   const workCanvas = document.createElement('canvas');
@@ -244,6 +276,8 @@
   let strokeSnapshotSaved = false;
 
   let tool = 'push';
+  // Rotate states: 'off' | 'right' | 'left'
+  let rotateMode = 'off';
   let shapeMode = 'circle';
   let brushRadius = 80;
   let brushStrength = 0.5;
@@ -262,6 +296,14 @@
 
   let warpDirty = true;
   let rafId = null;
+
+  const infoDialog = document.getElementById('infoDialog');
+  document.getElementById('fabInfo').addEventListener('click', () => {
+    infoDialog.open = true;
+  });
+  document.getElementById('closeInfoDialogBtn').addEventListener('click', () => {
+    infoDialog.open = false;
+  });
 
   function dismissWhatsNew() {
     whatsNewCard.classList.remove('open');
@@ -288,9 +330,30 @@
     const isSquare = shapeMode === 'square';
     shapeToggleFab.variant = isSquare ? 'primary' : 'surface';
     shapeToggleIcon.name = isSquare ? 'check_box_outline_blank' : 'radio_button_unchecked';
-    shapeToggleFab.title = isSquare
-      ? 'Square (whole area) — click for Circle (relative)'
-      : 'Circle (relative) — click for Square (whole area)';
+  }
+
+  function syncRotateUI() {
+    if (rotateMode === 'off') {
+      rotateFabIcon.name = 'sync_disabled';
+      rotateFab.title = 'Rotate';
+    } else if (rotateMode === 'right') {
+      rotateFabIcon.name = 'rotate_right';
+      rotateFab.title = 'Rotate Right';
+    } else {
+      rotateFabIcon.name = 'rotate_left';
+      rotateFab.title = 'Rotate Left';
+    }
+  }
+
+  function syncBrushFabsUI() {
+    document.querySelectorAll('#brushFabs mdui-fab').forEach(f => {
+      if (f.dataset.tool === 'rotate') {
+        f.variant = (tool === 'rotate' && rotateMode !== 'off') ? 'primary' : 'surface';
+      } else {
+        f.variant = (f.dataset.tool === tool) ? 'primary' : 'surface';
+      }
+    });
+    syncRotateUI();
   }
 
   function centerStage() {
@@ -761,6 +824,9 @@
   }
 
   function applyBrushStep(cx, cy, mode, radius, strength, dx = 0, dy = 0) {
+    if (mode === 'rotate' && rotateMode === 'off') {
+      return;
+    }
     if (mode === 'blur') {
       applyBlurStep(cx, cy, radius, strength);
       return;
@@ -775,6 +841,13 @@
     const invR = 1 / radius;
     const cosA = Math.cos(strength * 0.25);
     const sinA = Math.sin(strength * 0.25);
+
+    // Slow rotation angle for Rotate tool
+    const rotDir = rotateMode === 'left' ? -1 : 1;
+    const slowRotAngle = rotDir * strength * 0.045;
+    const cosRot = Math.cos(slowRotAngle);
+    const sinRot = Math.sin(slowRotAngle);
+
     const maxStepX = stepX * 0.65;
     const maxStepY = stepY * 0.65;
     const squareScaleFactor = isSquare && (mode === 'bulge' || mode === 'pinch')
@@ -852,6 +925,12 @@
         } else if (mode === 'swirl') {
           const rotX = cx + rx * cosA - ry * sinA;
           const rotY = cy + rx * sinA + ry * cosA;
+          nx = vx + (rotX - vx) * falloff;
+          ny = vy + (rotY - vy) * falloff;
+          changed = true;
+        } else if (mode === 'rotate') {
+          const rotX = cx + rx * cosRot - ry * sinRot;
+          const rotY = cy + rx * sinRot + ry * cosRot;
           nx = vx + (rotX - vx) * falloff;
           ny = vy + (rotY - vy) * falloff;
           changed = true;
@@ -998,7 +1077,8 @@
     ctx.clearRect(0, 0, imgW, imgH);
     ctx.drawImage(warpCanvas, 0, 0);
 
-    if (includeCursor && hoverCanvasPos && !isPanning) {
+    const cursorActive = !(tool === 'rotate' && rotateMode === 'off');
+    if (includeCursor && cursorActive && hoverCanvasPos && !isPanning) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
       ctx.lineWidth = 1.5 / scale;
       if (shapeMode === 'square') {
@@ -1032,6 +1112,7 @@
     }
 
     if (e.button === 0) {
+      if (tool === 'rotate' && rotateMode === 'off') return;
       const pos = screenToCanvas(e.clientX, e.clientY);
       isBrushing = true;
       strokeModified = false;
@@ -1152,10 +1233,22 @@
         rasterizePendingEdits();
         strokeSnapshotSaved = false;
       }
-      tool = fab.dataset.tool;
-      brushFabs.forEach(f => {
-        f.variant = (f === fab) ? 'primary' : 'surface';
-      });
+
+      if (fab.dataset.tool === 'rotate') {
+        if (tool !== 'rotate' || rotateMode === 'off') {
+          tool = 'rotate';
+          rotateMode = 'right';
+        } else if (rotateMode === 'right') {
+          rotateMode = 'left';
+        } else {
+          rotateMode = 'off';
+        }
+      } else {
+        tool = fab.dataset.tool;
+        rotateMode = 'off';
+      }
+
+      syncBrushFabsUI();
       scheduleRender(false);
     });
   });
@@ -1178,6 +1271,7 @@
   }, RASTERIZE_INTERVAL_MS);
 
   syncShapeToggleUI();
+  syncBrushFabsUI();
   loadDemoFace();
   centerStage();
   recomputeWarp();
