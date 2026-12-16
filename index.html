@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Face Funnies v1</title>
+<title>Face Funnies v1.3</title>
+<link rel="shortcut icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC0AAAAtCAMAAAANxBKoAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAACTUExURQAAAECAv015zEh0z0p1z0p30Ut30VBwz0t30Ut30Ut20Up30Ep1z0x4z0t30kp20Uh4z0ZzzEx30Up4z0t40kl20Up10Ut2z0t30kp1ykt20Up30Up10Ep30Up30Ep40UmA20x400p30k1z0kt30Up20Up20Ex30kt30Ut30Up40Ut30Ut30Uh4z0t30Et30f///8BGDLoAAAAvdFJOUwAIKEBg398Q5/e3rzBAv5cgKMdgdzhIcJ8YcLJM6bnRDldnKO9/aIfPp5fXj0CfRq3VsgAAAAFiS0dEMK7cLeQAAAAHdElNRQfqDBAVByZpQ1p7AAAAAW9yTlQBz6J3mgAAAadJREFUSMe1let2gjAMgKlXUGSATieo4KbOzW15/7dbSUpbemFz5yx/SpOPnDRtkiCwhQ2Gw0HwGxmNQcpk1ItOQzBkMvWxLAKHRMwJz8g6j1vFIiHNgwMmR2lXmZHWigLVqe2EeGbDufs4uYU3iqXv9KvGasCP/sSuO7HP+jw3suHAkxZ0HvRKrkKPumE5Rcay5V90I0W5M6ldWeAacwgfQdi6bs6678J70IyhWNH1Ae+h432HqkPrnC8j3TVAqdMl6Vozf8ATgAS3FVoKnS5QVeH3HEPh2wVuawArOaiqAxWKIuqKQtTlAFWt/tTpn1PO7qLTu+jhP9KDv56SgUdYN4Ox3DqFrAv84p1sRvuNG16RNcGbP6rA+1w3xmdaRAVnLjgl24v476QKemXDZ+Uaq2GqzhmcTfgiDLLSGucy5ZkzDK2KMdGJvAQtmlepvGrN7U2cVwh7vwHcPrQ+v9S6D3WUtf/OP7tdGS9944MvZgX2deSrXa70pDKbjR213Y6oyOA9k4TLF6UtkY08FnPLNaW8E9Cbqu3JZMfe6Ypy1Mbx7WhavwGyE3V8h4p/7AAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyNi0xMi0xNlQyMTowNzoyMCswMDowMCeIok4AAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMTItMTZUMjE6MDc6MjArMDA6MDBW1RryAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI2LTEyLTE2VDIxOjA3OjM4KzAwOjAw/oV11AAAAABJRU5ErkJggg==" />
 <link rel="stylesheet" href="https://unpkg.com/mdui@2/mdui.css" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" />
@@ -67,8 +68,11 @@
 
   #whatsNewCard {
     display: none;
-    position: relative;
-    width: 268px;
+    position: fixed;
+    top: 266px;
+    left: 80px;
+    z-index: 21;
+    width: 284px;
     min-height: 124px;
     padding: 14px 16px;
     box-sizing: border-box;
@@ -124,7 +128,7 @@
 <body>
 
 <div class="top-left-fabs" id="brushFabs">
-  <mdui-fab data-tool="push" variant="primary" title="Push / Smudge">
+  <mdui-fab data-tool="push" variant="primary" title="Push">
     <mdui-icon slot="icon" name="pan_tool"></mdui-icon>
   </mdui-fab>
   <mdui-fab data-tool="bulge" variant="surface" title="Bulge">
@@ -136,26 +140,33 @@
   <mdui-fab data-tool="swirl" variant="surface" title="Swirl">
     <mdui-icon slot="icon" name="autorenew"></mdui-icon>
   </mdui-fab>
+  <mdui-fab data-tool="colorBlend" variant="surface" title="Blend">
+    <mdui-icon slot="icon" name="filter_tilt_shift"></mdui-icon>
+  </mdui-fab>
+  <mdui-fab data-tool="blur" variant="surface" title="Blur">
+    <mdui-icon slot="icon" name="blur_on"></mdui-icon>
+  </mdui-fab>
 </div>
 
-<div class="bottom-left-wrap">
-  <mdui-card id="whatsNewCard" variant="elevated">
-    <div class="whats-new-header">
-      <span class="whats-new-title">What's new!</span>
-      <mdui-button-icon
-        id="closeWhatsNewBtn"
-        class="whats-new-close"
-        aria-label="Close"
-        title="Close"
-      >
-        <mdui-icon name="close"></mdui-icon>
-      </mdui-button-icon>
-    </div>
-    <div class="whats-new-body">
-      Switch below between <strong>Circle</strong> (relative falloff from the center) and <strong>Square</strong> (affects the whole square area equally).
-    </div>
-  </mdui-card>
+<mdui-card id="whatsNewCard" variant="elevated">
+  <div class="whats-new-header">
+    <span class="whats-new-title">What's new!</span>
+    <mdui-button-icon
+      id="closeWhatsNewBtn"
+      class="whats-new-close"
+      aria-label="Close"
+      title="Close"
+    >
+      <mdui-icon name="close"></mdui-icon>
+    </mdui-button-icon>
+  </div>
+  <div class="whats-new-body">
+    Two new tools have been added!<br>
+    <strong>Blend</strong>: smooth colors together<br><strong>Blur</strong>: blurs an area<br>
+  </div>
+</mdui-card>
 
+<div class="bottom-left-wrap">
   <mdui-fab id="shapeToggleFab" variant="surface" title="Circle (relative) / Square (whole area)">
     <mdui-icon slot="icon" id="shapeToggleIcon" name="radio_button_unchecked"></mdui-icon>
   </mdui-fab>
@@ -187,6 +198,7 @@
   const MAX_PREV_MODS = 5;
   const RASTERIZE_INTERVAL_MS = 1000;
   const VISITED_KEY = 'face_funnies_visited_v1';
+  const WHATS_NEW_V2_KEY = 'face_funnies_whats_new_v2';
 
   const viewport = document.getElementById('viewport');
   const stage = document.getElementById('stage');
@@ -216,6 +228,7 @@
   let vertCount = stride * (gridRows + 1);
 
   let workPixels = null;
+  let blurScratch = null;
   let dstImgData = null;
   let dstPixels = null;
 
@@ -259,6 +272,11 @@
       const hasVisited = localStorage.getItem(VISITED_KEY);
       if (!hasVisited) {
         localStorage.setItem(VISITED_KEY, '1');
+      }
+
+      const whatsNewState = localStorage.getItem(WHATS_NEW_V2_KEY);
+      if (whatsNewState !== '2') {
+        localStorage.setItem(WHATS_NEW_V2_KEY, '2');
         whatsNewCard.classList.add('open');
       }
     } catch (_) {
@@ -336,6 +354,7 @@
 
     dstImgData = wctx.createImageData(imgW, imgH);
     dstPixels = dstImgData.data;
+    blurScratch = new Uint8ClampedArray(imgW * imgH * 4);
 
     prevMods = [];
     redoMods = [];
@@ -347,6 +366,13 @@
     warpDirty = true;
   }
 
+  function flushPixelsToWorkCanvas() {
+    if (!workPixels) return;
+    const imgData = workCtx.createImageData(imgW, imgH);
+    imgData.data.set(workPixels);
+    workCtx.putImageData(imgData, 0, 0);
+  }
+
   function snapshotWorkState() {
     return {
       pixels: new Uint8ClampedArray(workPixels),
@@ -356,9 +382,7 @@
 
   function restoreWorkState(snap) {
     workPixels.set(snap.pixels);
-    const imgData = workCtx.createImageData(imgW, imgH);
-    imgData.data.set(workPixels);
-    workCtx.putImageData(imgData, 0, 0);
+    flushPixelsToWorkCanvas();
     brushRadius = snap.radius;
     resetMesh();
     strokeSnapshotSaved = false;
@@ -381,6 +405,13 @@
     if (!strokeSnapshotSaved) {
       saveModificationSnapshot();
       strokeSnapshotSaved = true;
+    }
+    if (tool === 'blur' || tool === 'colorBlend') {
+      flushPixelsToWorkCanvas();
+      strokeModified = false;
+      warpDirty = true;
+      scheduleRender(true);
+      return;
     }
     if (warpDirty) recomputeWarp();
     workCtx.drawImage(warpCanvas, 0, 0);
@@ -479,7 +510,266 @@
     }
   }
 
+  function applyBlurStep(cx, cy, radius, strength) {
+    if (!workPixels || !blurScratch) return;
+    if (!strokeSnapshotSaved) {
+      saveModificationSnapshot();
+      strokeSnapshotSaved = true;
+    }
+
+    const isSquare = shapeMode === 'square';
+    const r = Math.ceil(radius);
+    const minX = Math.max(0, Math.floor(cx - r));
+    const maxX = Math.min(imgW - 1, Math.ceil(cx + r));
+    const minY = Math.max(0, Math.floor(cy - r));
+    const maxY = Math.min(imgH - 1, Math.ceil(cy + r));
+    if (minX > maxX || minY > maxY) return;
+
+    const kernelR = Math.max(2, Math.min(5, Math.round(radius / 26)));
+    const sMinX = Math.max(0, minX - kernelR);
+    const sMaxX = Math.min(imgW - 1, maxX + kernelR);
+    const sMinY = Math.max(0, minY - kernelR);
+    const sMaxY = Math.min(imgH - 1, maxY + kernelR);
+
+    for (let y = sMinY; y <= sMaxY; y++) {
+      const rowOff = y * imgW;
+      for (let x = minX; x <= maxX; x++) {
+        let sumR = 0, sumG = 0, sumB = 0, sumA = 0, count = 0;
+        const x0 = Math.max(0, x - kernelR);
+        const x1 = Math.min(imgW - 1, x + kernelR);
+        for (let kx = x0; kx <= x1; kx++) {
+          const idx = (rowOff + kx) * 4;
+          sumR += workPixels[idx];
+          sumG += workPixels[idx + 1];
+          sumB += workPixels[idx + 2];
+          sumA += workPixels[idx + 3];
+          count++;
+        }
+        const outIdx = (rowOff + x) * 4;
+        blurScratch[outIdx] = sumR / count;
+        blurScratch[outIdx + 1] = sumG / count;
+        blurScratch[outIdx + 2] = sumB / count;
+        blurScratch[outIdx + 3] = sumA / count;
+      }
+    }
+
+    const r2 = radius * radius;
+    const invR = 1 / radius;
+    const blendBase = Math.min(0.85, strength * 0.9);
+
+    for (let y = minY; y <= maxY; y++) {
+      const dy = y - cy;
+      const dy2 = dy * dy;
+      const rowOff = y * imgW;
+
+      for (let x = minX; x <= maxX; x++) {
+        const dx = x - cx;
+        let alpha = 0;
+
+        if (isSquare) {
+          if (Math.abs(dx) > radius || Math.abs(dy) > radius) continue;
+          alpha = blendBase;
+        } else {
+          const dist2 = dx * dx + dy2;
+          if (dist2 >= r2) continue;
+          const norm = 1 - Math.sqrt(dist2) * invR;
+          const falloff = norm * norm * (3 - 2 * norm);
+          alpha = falloff * blendBase;
+        }
+
+        if (alpha <= 0.002) continue;
+
+        let sumR = 0, sumG = 0, sumB = 0, sumA = 0, count = 0;
+        const y0 = Math.max(sMinY, y - kernelR);
+        const y1 = Math.min(sMaxY, y + kernelR);
+        for (let ky = y0; ky <= y1; ky++) {
+          const idx = (ky * imgW + x) * 4;
+          sumR += blurScratch[idx];
+          sumG += blurScratch[idx + 1];
+          sumB += blurScratch[idx + 2];
+          sumA += blurScratch[idx + 3];
+          count++;
+        }
+
+        const dstIdx = (rowOff + x) * 4;
+        const invA = 1 - alpha;
+        workPixels[dstIdx] = workPixels[dstIdx] * invA + (sumR / count) * alpha;
+        workPixels[dstIdx + 1] = workPixels[dstIdx + 1] * invA + (sumG / count) * alpha;
+        workPixels[dstIdx + 2] = workPixels[dstIdx + 2] * invA + (sumB / count) * alpha;
+        workPixels[dstIdx + 3] = workPixels[dstIdx + 3] * invA + (sumA / count) * alpha;
+      }
+    }
+
+    strokeModified = true;
+    warpDirty = true;
+  }
+
+  function applyColorBlendStep(cx, cy, radius, strength) {
+    if (!workPixels || !blurScratch) return;
+    if (!strokeSnapshotSaved) {
+      saveModificationSnapshot();
+      strokeSnapshotSaved = true;
+    }
+
+    const isSquare = shapeMode === 'square';
+    const r = Math.ceil(radius);
+    const minX = Math.max(0, Math.floor(cx - r));
+    const maxX = Math.min(imgW - 1, Math.ceil(cx + r));
+    const minY = Math.max(0, Math.floor(cy - r));
+    const maxY = Math.min(imgH - 1, Math.ceil(cy + r));
+    if (minX > maxX || minY > maxY) return;
+
+    const r2 = radius * radius;
+    const invR = 1 / radius;
+
+    // 1. Sample weighted average color inside the selected brush area
+    let sumR = 0, sumG = 0, sumB = 0, sumA = 0, totalWeight = 0;
+
+    for (let y = minY; y <= maxY; y++) {
+      const dy = y - cy;
+      const dy2 = dy * dy;
+      const rowOff = y * imgW;
+      for (let x = minX; x <= maxX; x++) {
+        const dx = x - cx;
+        let w = 0;
+        if (isSquare) {
+          if (Math.abs(dx) > radius || Math.abs(dy) > radius) continue;
+          w = 1;
+        } else {
+          const dist2 = dx * dx + dy2;
+          if (dist2 >= r2) continue;
+          const norm = 1 - Math.sqrt(dist2) * invR;
+          w = norm * norm * (3 - 2 * norm);
+        }
+        if (w <= 0) continue;
+        const idx = (rowOff + x) * 4;
+        sumR += workPixels[idx] * w;
+        sumG += workPixels[idx + 1] * w;
+        sumB += workPixels[idx + 2] * w;
+        sumA += workPixels[idx + 3] * w;
+        totalWeight += w;
+      }
+    }
+
+    if (totalWeight <= 1e-5) return;
+
+    const avgR = sumR / totalWeight;
+    const avgG = sumG / totalWeight;
+    const avgB = sumB / totalWeight;
+    const avgA = sumA / totalWeight;
+
+    // 2. Compute a wider local neighborhood blur to bridge sharp crease lines seamlessly
+    const kernelR = Math.max(4, Math.min(10, Math.round(radius / 12)));
+    const sMinX = Math.max(0, minX - kernelR);
+    const sMaxX = Math.min(imgW - 1, maxX + kernelR);
+    const sMinY = Math.max(0, minY - kernelR);
+    const sMaxY = Math.min(imgH - 1, maxY + kernelR);
+
+    for (let y = sMinY; y <= sMaxY; y++) {
+      const rowOff = y * imgW;
+      for (let x = minX; x <= maxX; x++) {
+        let bR = 0, bG = 0, bB = 0, bA = 0, count = 0;
+        const x0 = Math.max(0, x - kernelR);
+        const x1 = Math.min(imgW - 1, x + kernelR);
+        for (let kx = x0; kx <= x1; kx++) {
+          const idx = (rowOff + kx) * 4;
+          bR += workPixels[idx];
+          bG += workPixels[idx + 1];
+          bB += workPixels[idx + 2];
+          bA += workPixels[idx + 3];
+          count++;
+        }
+        const outIdx = (rowOff + x) * 4;
+        blurScratch[outIdx] = bR / count;
+        blurScratch[outIdx + 1] = bG / count;
+        blurScratch[outIdx + 2] = bB / count;
+        blurScratch[outIdx + 3] = bA / count;
+      }
+    }
+
+    // 3. Harmonize selected colors toward both local smooth bridge & area average to erase creases
+    const blendBase = Math.min(0.92, strength * 1.15);
+
+    for (let y = minY; y <= maxY; y++) {
+      const dy = y - cy;
+      const dy2 = dy * dy;
+      const rowOff = y * imgW;
+
+      for (let x = minX; x <= maxX; x++) {
+        const dx = x - cx;
+        let falloff = 0;
+
+        if (isSquare) {
+          if (Math.abs(dx) > radius || Math.abs(dy) > radius) continue;
+          falloff = 1;
+        } else {
+          const dist2 = dx * dx + dy2;
+          if (dist2 >= r2) continue;
+          const norm = 1 - Math.sqrt(dist2) * invR;
+          falloff = norm * norm * (3 - 2 * norm);
+        }
+
+        const alpha = falloff * blendBase;
+        if (alpha <= 0.002) continue;
+
+        let bR = 0, bG = 0, bB = 0, bA = 0, count = 0;
+        const y0 = Math.max(sMinY, y - kernelR);
+        const y1 = Math.min(sMaxY, y + kernelR);
+        for (let ky = y0; ky <= y1; ky++) {
+          const idx = (ky * imgW + x) * 4;
+          bR += blurScratch[idx];
+          bG += blurScratch[idx + 1];
+          bB += blurScratch[idx + 2];
+          bA += blurScratch[idx + 3];
+          count++;
+        }
+
+        const locR = bR / count;
+        const locG = bG / count;
+        const locB = bB / count;
+        const locA = bA / count;
+
+        // Combine local crease-bridging blur (65%) + unified selection color (35%)
+        const targetR = locR * 0.65 + avgR * 0.35;
+        const targetG = locG * 0.65 + avgG * 0.35;
+        const targetB = locB * 0.65 + avgB * 0.35;
+        const targetA = locA * 0.65 + avgA * 0.35;
+
+        const dstIdx = (rowOff + x) * 4;
+        const invA = 1 - alpha;
+        workPixels[dstIdx] = workPixels[dstIdx] * invA + targetR * alpha;
+        workPixels[dstIdx + 1] = workPixels[dstIdx + 1] * invA + targetG * alpha;
+        workPixels[dstIdx + 2] = workPixels[dstIdx + 2] * invA + targetB * alpha;
+        workPixels[dstIdx + 3] = workPixels[dstIdx + 3] * invA + targetA * alpha;
+      }
+    }
+
+    strokeModified = true;
+    warpDirty = true;
+  }
+
+  function applyPixelFilterStroke(fromPos, toPos, stepFn) {
+    const totalDx = toPos.x - fromPos.x;
+    const totalDy = toPos.y - fromPos.y;
+    const dist = Math.hypot(totalDx, totalDy);
+    const spacing = Math.max(6, brushRadius * 0.25);
+    const steps = Math.max(1, Math.ceil(dist / spacing));
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      stepFn(fromPos.x + totalDx * t, fromPos.y + totalDy * t, brushRadius, brushStrength);
+    }
+  }
+
   function applyBrushStep(cx, cy, mode, radius, strength, dx = 0, dy = 0) {
+    if (mode === 'blur') {
+      applyBlurStep(cx, cy, radius, strength);
+      return;
+    }
+    if (mode === 'colorBlend') {
+      applyColorBlendStep(cx, cy, radius, strength);
+      return;
+    }
+
     const isSquare = shapeMode === 'square';
     const r2 = radius * radius;
     const invR = 1 / radius;
@@ -769,6 +1059,10 @@
     if (isBrushing) {
       if (tool === 'push' && lastCanvasPos) {
         applySmudgeStroke(lastCanvasPos, pos);
+      } else if (tool === 'blur' && lastCanvasPos) {
+        applyPixelFilterStroke(lastCanvasPos, pos, applyBlurStep);
+      } else if (tool === 'colorBlend' && lastCanvasPos) {
+        applyPixelFilterStroke(lastCanvasPos, pos, applyColorBlendStep);
       } else if (tool !== 'push') {
         applyBrushStep(pos.x, pos.y, tool, brushRadius, brushStrength);
       }
@@ -833,7 +1127,9 @@
     applyTransform();
   });
 
-  document.getElementById('fabUpload').addEventListener('click', () => fileInput.click());
+  document.getElementById('fabUpload').addEventListener('click', () => {
+    fileInput.click();
+  });
   fileInput.addEventListener('change', (e) => loadImageFile(e.target.files[0]));
 
   document.getElementById('fabDownload').addEventListener('click', () => {
@@ -852,6 +1148,10 @@
   const brushFabs = document.querySelectorAll('#brushFabs mdui-fab');
   brushFabs.forEach(fab => {
     fab.addEventListener('click', () => {
+      if (strokeModified) {
+        rasterizePendingEdits();
+        strokeSnapshotSaved = false;
+      }
       tool = fab.dataset.tool;
       brushFabs.forEach(f => {
         f.variant = (f === fab) ? 'primary' : 'surface';
@@ -860,7 +1160,9 @@
     });
   });
 
-  closeWhatsNewBtn.addEventListener('click', dismissWhatsNew);
+  closeWhatsNewBtn.addEventListener('click', () => {
+    dismissWhatsNew();
+  });
 
   shapeToggleFab.addEventListener('click', () => {
     shapeMode = shapeMode === 'circle' ? 'square' : 'circle';
